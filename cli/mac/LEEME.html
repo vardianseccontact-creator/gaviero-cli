@@ -40,7 +40,7 @@ ol li,ul li{margin:4px 0}
 <li>Un Mac con macOS 11 (Big Sur) o posterior.</li>
 <li>Una cuenta de administrador del Mac.</li>
 <li>Conexión con vuestra API (si solo responde dentro de vuestra VPN, la VPN instalada en ese Mac).</li>
-<li>La dirección de vuestra API (<code>https://api-…vardiansec.com</code>) y vuestra clave, de vuestro gestor de contraseñas.</li>
+<li>La dirección de vuestra API (<code>https://vuestra-api.example</code>) y vuestra clave, de vuestro gestor de contraseñas.</li>
 </ul>
 
 <h2>1. Instalar</h2>
@@ -55,7 +55,7 @@ ol li,ul li{margin:4px 0}
 
 <h3>Instalar en muchos Mac sin preguntas</h3>
 <p>Para un MDM (Jamf, Kandji, Intune…) o un script vuestro. La clave se lee de un fichero, nunca va escrita en la orden:</p>
-<pre><code>sudo sh instalar.sh --hora 09:00 --url https://api-xxxx.vardiansec.com --clave-stdin &lt; clave.txt</code></pre>
+<pre><code>sudo sh instalar.sh --hora 09:00 --url https://vuestra-api.example --clave-stdin &lt; clave.txt</code></pre>
 <p>Borrad <code>clave.txt</code> al terminar.</p>
 
 <h2>2. Uso diario</h2>

@@ -3,7 +3,7 @@
 #
 # Saca el inventario de software de este equipo con el script del kit (en Linux, inventario_linux.sh: paquetes de origen con su versión exacta
 # y su purl con ?distro=, el sistema y las imágenes de contenedor) y lo manda a la API de VardianSec como «la parte de
-# este equipo» de vuestra lista:  POST <API>/webhook/api/inventory?mode=sync&source=<equipo>
+# este equipo» de vuestra lista:  POST <API>/v1/inventory?mode=sync&source=<equipo>
 #
 # Uso:
 #   vardiansec configurar     pide la dirección de la API, la clave y el nombre del equipo
@@ -16,12 +16,12 @@
 # Opciones de «enviar»: --forzar (sube aunque haya menos de la mitad de programas que la vez anterior),
 #   --sin-contenedores, --sin-paquetes (Linux) y --sin-brew (macOS), que se pasan al inventario.
 # Opciones de «configurar», para instalar en muchos equipos sin preguntas:
-#   --url https://api-xxxx.vardiansec.com  --clave-stdin (lee la clave de la entrada)  --equipo <nombre>  --proxy <url>  --ca <fichero.pem>
+#   --url https://vuestra-api.example  --clave-stdin (lee la clave de la entrada)  --equipo <nombre>  --proxy <url>  --ca <fichero.pem>
 #
 # Solo usa la ruta inventory de la API.
 
 set -u
-VERSION="1.2.0"
+VERSION="1.2.1"
 umask 077
 
 # Rutas. Las variables VARDIANSEC_* solo sirven para las pruebas (tests_cli.sh); instalado, no hace falta tocarlas.
@@ -80,7 +80,7 @@ configurar() {
     url=${url:-$ant_url}
   fi
   url=$(printf '%s' "$url" | tr -d ' \r\n'); url=${url%/}
-  valida_url "$url" || fallo "la dirección tiene que empezar por https:// (por ejemplo https://api-abcdef.vardiansec.com)" 2
+  valida_url "$url" || fallo "la dirección tiene que empezar por https:// (por ejemplo https://vuestra-api.example)" 2
 
   if [ "$stdin" = 1 ]; then read -r clave || true
   else
@@ -165,7 +165,7 @@ plataforma_qs() {
 # Llama a la API. La clave va por la entrada de curl (-K -), nunca en la línea de comandos, para que no se vea con «ps».
 llamar() {
   # $1 fichero, $2 respuesta; deja el código HTTP en la salida («000» si no conecta)
-  ruta="$URL/webhook/api/inventory?mode=sync&source=$EQUIPO$(plataforma_qs)"
+  ruta="$URL/v1/inventory?mode=sync&source=$EQUIPO$(plataforma_qs)"
   printf 'header = "X-API-Key: %s"\n' "$CLAVE" | curl -sS -K - -o "$2" -w '%{http_code}' --max-time 120 --connect-timeout 20 \
     --proto =https --tlsv1.2 ${PROXY:+--proxy "$PROXY"} ${CA:+--cacert "$CA"} \
     -H "content-type: text/csv" -H "user-agent: vardiansec-cli/$VERSION ($SO_UA)" \
@@ -244,11 +244,13 @@ enviar() {
       exit 0 ;;
     000) det=$(head -c 200 "$resp.err" | tr '\n' ' ')
          fallo "no se pudo conectar con $URL ($det). ¿Hay conexión con la API? Si solo responde dentro de vuestra VPN, comprobad que está encendida." ;;
-    403) # 19-11-2026: un 403 no siempre es la clave; «limit_reached» = el plan no admite tantos programas (se dice tal cual)
+    401) # La API no dice si falla la dirección o la clave (así nadie puede averiguar qué existe)
+         fallo "401: la API no acepta esta dirección o esta clave. Revisad las dos con: sudo vardiansec configurar" ;;
+    403) # «limit_reached» = el plan no admite tantos programas (solo llega con una clave válida)
          errc=$(sed -n 's/.*"error":[ ]*"\([^"]*\)".*/\1/p' "$resp" | head -1)
          case "$errc" in
            limit_reached) fallo "403: vuestro plan no admite tantos programas. La API dice: ${msg:-limit_reached}. Pedidnos subir el límite o quitad programas desde el panel" ;;
-           ''|forbidden|unauthorized|invalid_key|invalid_api_key) fallo "403: clave no válida. Ejecuta: sudo vardiansec configurar" ;;
+           ''|forbidden|unauthorized|invalid_key|invalid_api_key) fallo "403: la API no acepta esta dirección o esta clave. Revisad las dos con: sudo vardiansec configurar" ;;
            *) fallo "403 ($errc): ${msg:-sin mensaje}" ;;
          esac ;;
     413) fallo "413: el inventario es demasiado grande para la API (más de 1 MB o de 10.000 programas)" ;;

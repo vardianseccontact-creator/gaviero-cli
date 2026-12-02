@@ -4,7 +4,7 @@ VardianSec - Instala el comando «vardiansec» en este equipo Windows y programa
 Uso (en CMD abierto como administrador, dentro de esta carpeta):
   instalar
   instalar -Hora 13:00
-  instalar -Hora 09:00 -Url https://api-xxxx.vardiansec.com -ClaveArchivo clave.txt      (sin preguntas, p. ej. con GPO o Intune)
+  instalar -Hora 09:00 -Url https://vuestra-api.example -ClaveArchivo clave.txt      (sin preguntas, p. ej. con GPO o Intune)
 
 -Hora: principio de la franja de 2 horas en la que se envía cada día (por defecto 09:00).
 -Url, -ClaveArchivo, -Equipo, -Proxy y -Ca se pasan a «vardiansec configurar». Borrad clave.txt al terminar.

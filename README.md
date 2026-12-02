@@ -32,40 +32,40 @@ Descargad el paquete de vuestro sistema y su fichero `.sha256` de la página de 
 ### Linux (systemd o cron)
 
 ```sh
-sha256sum -c vardiansec-linux-1.2.0.tar.gz.sha256
-tar xzf vardiansec-linux-1.2.0.tar.gz && cd vardiansec-linux-1.2.0
+sha256sum -c vardiansec-linux-1.2.1.tar.gz.sha256
+tar xzf vardiansec-linux-1.2.1.tar.gz && cd vardiansec-linux-1.2.1
 sudo sh instalar.sh --hora 09:00
 ```
 
 Sin preguntas (por ejemplo, para muchos equipos):
 
 ```sh
-sudo sh instalar.sh --hora 09:00 --url https://api-xxxx.vardiansec.com --clave-stdin < clave.txt
+sudo sh instalar.sh --hora 09:00 --url https://vuestra-api.example --clave-stdin < clave.txt
 ```
 
 ### macOS
 
 ```sh
-shasum -a 256 -c vardiansec-mac-1.2.0.tar.gz.sha256
-tar xzf vardiansec-mac-1.2.0.tar.gz && cd vardiansec-mac-1.2.0
+shasum -a 256 -c vardiansec-mac-1.2.1.tar.gz.sha256
+tar xzf vardiansec-mac-1.2.1.tar.gz && cd vardiansec-mac-1.2.1
 sudo sh instalar.sh --hora 09:00
 ```
 
 ### Windows (CMD como administrador)
 
 ```bat
-certutil -hashfile vardiansec-windows-1.2.0.zip SHA256
+certutil -hashfile vardiansec-windows-1.2.1.zip SHA256
 ```
 
-Comparad el resultado con el de `vardiansec-windows-1.2.0.zip.sha256`, descomprimid y, dentro de la carpeta:
+Comparad el resultado con el de `vardiansec-windows-1.2.1.zip.sha256`, descomprimid y, dentro de la carpeta:
 
 ```bat
 instalar -Hora 09:00
 ```
 
-Sin preguntas (GPO, Intune…): `instalar -Hora 09:00 -Url https://api-xxxx.vardiansec.com -ClaveArchivo clave.txt`
+Sin preguntas (GPO, Intune…): `instalar -Hora 09:00 -Url https://vuestra-api.example -ClaveArchivo clave.txt`
 
-La dirección de vuestra API (`https://api-xxxx.vardiansec.com`) y la clave os las damos al daros de alta. No hay dirección por defecto: hay que indicarla siempre.
+La dirección de vuestra API (`https://vuestra-api.example`) y la clave os las damos al daros de alta. No hay dirección por defecto: hay que indicarla siempre.
 
 ## Uso
 

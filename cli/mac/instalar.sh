@@ -3,7 +3,7 @@
 #
 # Uso (en Terminal, dentro de esta carpeta):
 #   sudo sh instalar.sh [--hora HH:MM]
-#   sudo sh instalar.sh --hora 09:00 --url https://api-xxxx.vardiansec.com --clave-stdin < clave.txt   (sin preguntas, p. ej. con un MDM)
+#   sudo sh instalar.sh --hora 09:00 --url https://vuestra-api.example --clave-stdin < clave.txt   (sin preguntas, p. ej. con un MDM)
 #
 # --hora: principio de la franja de 2 horas en la que se envía cada día (por defecto 09:00).
 # El resto de opciones (--url, --clave-stdin, --equipo, --proxy, --ca) se pasan a «vardiansec configurar».

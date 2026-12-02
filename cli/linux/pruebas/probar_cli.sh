@@ -56,7 +56,7 @@ echo "3. Enviar"
 respuestas 200
 comprueba "envío bueno" "$V enviar >/dev/null 2>&1"
 ult=$(tail -1 "$T/api/peticiones.jsonl")
-comprueba "ruta inventory con sync y source" "printf '%s' '$ult' | grep -q '\"ruta\": \"/webhook/api/inventory?mode=sync&source=servidor-1&os=linux'"
+comprueba "ruta inventory con sync y source" "printf '%s' '$ult' | grep -q '\"ruta\": \"/v1/inventory?mode=sync&source=servidor-1&os=linux'"
 comprueba "lleva X-API-Key" "printf '%s' '$ult' | grep -qi '\"x-api-key\": \"$CLAVE\"'"
 comprueba "lleva content-type text/csv" "printf '%s' '$ult' | grep -qi '\"content-type\": \"text/csv\"'"
 comprueba "el cuerpo es el CSV del kit" "printf '%s' '$ult' | grep -q 'software,version,purl,origen'"
@@ -94,7 +94,7 @@ respuestas 200
 sed -i "s/^CLAVE=.*/CLAVE=$(printf 'b%.0s' $(seq 64))/" "$T/etc/config"
 out=$($V enviar 2>&1)
 respuestas 200
-comprueba "403 explica que la clave está mal" "printf '%s' \"\$out\" | grep -q 'clave no válida'"
+comprueba "401: dirección o clave, sin decir cuál" "printf '%s' \"\$out\" | grep -q 'no acepta esta dirección o esta clave' && ! printf '%s' \"\$out\" | grep -q 'clave no válida'"
 sed -i "s/^CLAVE=.*/CLAVE=$CLAVE/; s|^URL=.*|URL=https://localhost:1|" "$T/etc/config"
 out=$($V enviar 2>&1)
 comprueba "sin conexión: lo explica" "printf '%s' \"\$out\" | grep -q 'Hay conexión con la API'"

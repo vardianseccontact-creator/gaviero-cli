@@ -32,40 +32,40 @@ Download the package for your system and its `.sha256` file from the Releases pa
 ### Linux (systemd or cron)
 
 ```sh
-sha256sum -c vardiansec-linux-1.2.0.tar.gz.sha256
-tar xzf vardiansec-linux-1.2.0.tar.gz && cd vardiansec-linux-1.2.0
+sha256sum -c vardiansec-linux-1.2.1.tar.gz.sha256
+tar xzf vardiansec-linux-1.2.1.tar.gz && cd vardiansec-linux-1.2.1
 sudo sh instalar.sh --hora 09:00
 ```
 
 Unattended (for example, for many computers):
 
 ```sh
-sudo sh instalar.sh --hora 09:00 --url https://api-xxxx.vardiansec.com --clave-stdin < key.txt
+sudo sh instalar.sh --hora 09:00 --url https://your-api.example --clave-stdin < key.txt
 ```
 
 ### macOS
 
 ```sh
-shasum -a 256 -c vardiansec-mac-1.2.0.tar.gz.sha256
-tar xzf vardiansec-mac-1.2.0.tar.gz && cd vardiansec-mac-1.2.0
+shasum -a 256 -c vardiansec-mac-1.2.1.tar.gz.sha256
+tar xzf vardiansec-mac-1.2.1.tar.gz && cd vardiansec-mac-1.2.1
 sudo sh instalar.sh --hora 09:00
 ```
 
 ### Windows (CMD as administrator)
 
 ```bat
-certutil -hashfile vardiansec-windows-1.2.0.zip SHA256
+certutil -hashfile vardiansec-windows-1.2.1.zip SHA256
 ```
 
-Compare the result with `vardiansec-windows-1.2.0.zip.sha256`, unzip and, inside the folder:
+Compare the result with `vardiansec-windows-1.2.1.zip.sha256`, unzip and, inside the folder:
 
 ```bat
 instalar -Hora 09:00
 ```
 
-Unattended (GPO, Intune…): `instalar -Hora 09:00 -Url https://api-xxxx.vardiansec.com -ClaveArchivo key.txt`
+Unattended (GPO, Intune…): `instalar -Hora 09:00 -Url https://your-api.example -ClaveArchivo key.txt`
 
-We give you your API address (`https://api-xxxx.vardiansec.com`) and key when you sign up. There is no default address: it must always be given.
+We give you your API address (`https://your-api.example`) and key when you sign up. There is no default address: it must always be given.
 
 ## Usage
 

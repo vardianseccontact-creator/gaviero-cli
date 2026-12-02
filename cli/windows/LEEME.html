@@ -40,7 +40,7 @@ ol li,ul li{margin:4px 0}
 <li>Windows 10 (versión 1803 o posterior), Windows 11 o Windows Server 2019 o posterior.</li>
 <li>Una cuenta de administrador del equipo.</li>
 <li>Conexión con vuestra API (si solo responde dentro de vuestra VPN, la VPN instalada en ese equipo).</li>
-<li>La dirección de vuestra API (<code>https://api-…vardiansec.com</code>) y vuestra clave. La clave la tenéis en vuestro gestor de contraseñas: no la mandéis por correo ni la peguéis en un chat.</li>
+<li>La dirección de vuestra API (<code>https://vuestra-api.example</code>) y vuestra clave. La clave la tenéis en vuestro gestor de contraseñas: no la mandéis por correo ni la peguéis en un chat.</li>
 </ul>
 
 <h2>1. Instalar</h2>
@@ -57,7 +57,7 @@ ol li,ul li{margin:4px 0}
 
 <h3>Instalar en muchos equipos sin preguntas</h3>
 <p>Para una directiva de grupo, Intune o un script vuestro. La clave se lee de un fichero, nunca va escrita en la orden:</p>
-<pre><code>instalar -Hora 09:00 -Url https://api-xxxx.vardiansec.com -ClaveArchivo clave.txt</code></pre>
+<pre><code>instalar -Hora 09:00 -Url https://vuestra-api.example -ClaveArchivo clave.txt</code></pre>
 <p>El nombre del equipo será el de Windows; para otro, añadid <code>-Equipo nombre</code>. Si salís a internet por un proxy, añadid <code>-Proxy http://proxy:3128</code>. Borrad <code>clave.txt</code> al terminar.</p>
 
 <h2>2. Uso diario</h2>

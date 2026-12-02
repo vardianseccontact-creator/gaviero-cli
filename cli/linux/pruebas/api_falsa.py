@@ -30,10 +30,10 @@ class H(BaseHTTPRequestHandler):
             f.write(json.dumps({'ruta': self.path, 'cabeceras': dict(self.headers), 'cuerpo': cuerpo}) + '\n')
         code = siguiente()
         if self.headers.get('x-api-key') != 'a' * 64:
-            code = 403
+            code = 401   # como la API real: sin decir si falla la dirección o la clave
         cuerpos = {
             200: {'ok': True, 'action': 'sync', 'message': 'Inventario sincronizado: %d programas.' % (cuerpo.count('\n') - 1), 'total': cuerpo.count('\n') - 1},
-            403: {'ok': False, 'error': 'forbidden', 'message': 'Invalid API key.'},
+            401: {'error': 'unauthorized'},
             409: {'ok': False, 'error': 'busy', 'message': 'List is being modified.'},
             429: {'ok': False, 'error': 'rate_limited', 'message': 'Too many requests.', 'retry_after': 1},
             503: {'ok': False, 'error': 'unavailable', 'message': 'Restarting.'},

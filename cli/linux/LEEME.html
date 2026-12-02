@@ -43,7 +43,7 @@ ol li,ul li{margin:4px 0}
 <li>Ser administrador del equipo (<code>sudo</code>).</li>
 <li><code>curl</code> instalado (casi siempre viene ya).</li>
 <li>Conexión con vuestra API (si solo responde dentro de vuestra VPN, la VPN encendida en ese equipo).</li>
-<li>La dirección de vuestra API (<code>https://api-…vardiansec.com</code>) y vuestra clave. La clave la tenéis en vuestro gestor de contraseñas: no la mandéis por correo ni la peguéis en un chat.</li>
+<li>La dirección de vuestra API (<code>https://vuestra-api.example</code>) y vuestra clave. La clave la tenéis en vuestro gestor de contraseñas: no la mandéis por correo ni la peguéis en un chat.</li>
 </ul>
 
 <h2>1. Instalar</h2>
@@ -60,7 +60,7 @@ ol li,ul li{margin:4px 0}
 
 <h3>Instalar en muchos equipos sin preguntas</h3>
 <p>Para herramientas como Ansible o un script vuestro. La clave se lee de un fichero, nunca va escrita en la orden:</p>
-<pre><code>sudo sh instalar.sh --hora 09:00 --url https://api-xxxx.vardiansec.com --clave-stdin &lt; clave.txt</code></pre>
+<pre><code>sudo sh instalar.sh --hora 09:00 --url https://vuestra-api.example --clave-stdin &lt; clave.txt</code></pre>
 <p>El nombre del equipo será el de la máquina; para otro, añadid <code>--equipo nombre</code>. Si salís a internet por un proxy, añadid <code>--proxy http://proxy:3128</code>. Borrad <code>clave.txt</code> al terminar.</p>
 
 <h2>2. Uso diario</h2>

@@ -3,7 +3,7 @@ VardianSec - Comando «vardiansec» para Windows (fase 1 del CLI instalable)
 
 Saca el inventario de software de este equipo con inventario_windows.ps1 del kit (Windows, programas de todo el equipo y,
 con -TodosLosUsuarios, los instalados solo para cada usuario) y lo manda a la API de VardianSec como «la parte de este
-equipo» de vuestra lista:  POST <API>/webhook/api/inventory?mode=sync&source=<equipo>
+equipo» de vuestra lista:  POST <API>/v1/inventory?mode=sync&source=<equipo>
 
 Uso (en CMD o PowerShell abiertos como administrador):
   vardiansec configurar     pide la dirección de la API, la clave y el nombre del equipo
@@ -15,7 +15,7 @@ Uso (en CMD o PowerShell abiertos como administrador):
 
 Opciones de «enviar»: -Forzar (sube aunque haya menos de la mitad de programas que la vez anterior).
 Opciones de «configurar», para instalar en muchos equipos sin preguntas:
-  -Url https://api-xxxx.vardiansec.com  -ClaveArchivo clave.txt (o -ClaveStdin)  -Equipo <nombre>  -Proxy <url>  -Ca <fichero.pem>
+  -Url https://vuestra-api.example  -ClaveArchivo clave.txt (o -ClaveStdin)  -Equipo <nombre>  -Proxy <url>  -Ca <fichero.pem>
 
 19-11-2026. Funciona con Windows PowerShell 5.1 y PowerShell 7. Usa curl.exe (viene con Windows 10 1803 y posteriores).
 #>
@@ -27,7 +27,7 @@ param(
   [switch]$ClaveStdin, [switch]$Forzar, [switch]$Programado, [switch]$SiToca, [switch]$Si, [switch]$ConservarConfig
 )
 $ErrorActionPreference = 'Stop'
-$VERSION = '1.2.0'
+$VERSION = '1.2.1'
 $TAREA = 'VardianSec CLI inventario'
 
 # Rutas. Las variables VARDIANSEC_* solo sirven para las pruebas; instalado, no hace falta tocarlas.
@@ -77,7 +77,7 @@ function Configurar {
   if (($ClaveStdin -or $ClaveArchivo) -and -not $u) { Fallo 'con -ClaveArchivo o -ClaveStdin hay que dar también -Url' 2 }
   if (-not $u) { $u = Read-Host ('Dirección de vuestra API' + $(if ($antUrl) { " [$antUrl]" } else { '' })); if (-not $u) { $u = $antUrl } }
   $u = ($u -replace '\s', '').TrimEnd('/')
-  if (-not (UrlValida $u)) { Fallo 'la dirección tiene que empezar por https:// (por ejemplo https://api-abcdef.vardiansec.com)' 2 }
+  if (-not (UrlValida $u)) { Fallo 'la dirección tiene que empezar por https:// (por ejemplo https://vuestra-api.example)' 2 }
 
   if ($ClaveArchivo) {
     if (-not (Test-Path -LiteralPath $ClaveArchivo)) { Fallo "no encuentro $ClaveArchivo" 2 }
@@ -151,7 +151,7 @@ function PlataformaQs {
   return ('&os=windows' + $(if ($v) { '&os_version=' + [uri]::EscapeDataString($v) } else { '' }))
 }
 function Llamar([string]$curl, [string]$csv, [string]$resp, [string]$err, [hashtable]$c) {
-  $ruta = ('{0}/webhook/api/inventory?mode=sync&source={1}' -f $c.URL, $c.EQUIPO) + (PlataformaQs)
+  $ruta = ('{0}/v1/inventory?mode=sync&source={1}' -f $c.URL, $c.EQUIPO) + (PlataformaQs)
   $a = @('-sS', '-K', '-', '-o', $resp, '--stderr', $err, '-w', '%{http_code}', '--max-time', '120', '--connect-timeout', '20',
          '--proto', '=https', '--tlsv1.2', '-H', 'content-type: text/csv', '-H', "user-agent: vardiansec-cli/$VERSION (windows)",
          '--data-binary', "@$csv")
@@ -239,10 +239,11 @@ function Enviar {
       }
       '000' { $d = ''; try { $d = ((Get-Content -LiteralPath $err -Raw) -replace '\s+', ' ').Trim() } catch { }
               Fallo ('no se pudo conectar con {0} ({1}). ¿Hay conexión con la API? Si solo responde dentro de vuestra VPN, comprobad que está encendida.' -f $c.URL, $d) }
+      '401' { Fallo '401: la API no acepta esta dirección o esta clave. Revisad las dos con: vardiansec configurar' }
       '403' {
         $ec = $(if ($j -and $j.error) { [string]$j.error } else { '' })
         if ($ec -eq 'limit_reached') { Fallo "403: vuestro plan no admite tantos programas. La API dice: $msg. Pedidnos subir el límite o quitad programas desde el panel" }
-        elseif (@('', 'forbidden', 'unauthorized', 'invalid_key', 'invalid_api_key') -contains $ec) { Fallo '403: clave no válida. Ejecuta: vardiansec configurar' }
+        elseif (@('', 'forbidden', 'unauthorized', 'invalid_key', 'invalid_api_key') -contains $ec) { Fallo '403: la API no acepta esta dirección o esta clave. Revisad las dos con: vardiansec configurar' }
         else { Fallo "403 ($ec): $msg" }
       }
       '413' { Fallo '413: el inventario es demasiado grande para la API (más de 1 MB o de 10.000 programas)' }

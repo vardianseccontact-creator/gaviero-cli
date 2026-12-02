@@ -1,5 +1,10 @@
 # Cambios / Changelog
 
+## 1.2.1
+- Usa la ruta /v1/inventory de la API.
+- Si la API responde 401, el mensaje no distingue si falla la dirección o la clave (así nadie puede averiguar qué existe).
+- Uses the /v1/inventory API route. A 401 answer no longer says whether the address or the key is wrong (so nobody can find out what exists).
+
 ## 1.2.0
 - Linux, macOS y Windows envían también el sistema operativo y su versión (en Linux, la distribución y su edición).
 - El inventario de Linux añade al núcleo el identificador (purl) de su paquete de origen.
