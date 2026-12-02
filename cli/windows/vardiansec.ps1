@@ -152,7 +152,7 @@ function PlataformaQs {
 }
 function Llamar([string]$curl, [string]$csv, [string]$resp, [string]$err, [hashtable]$c) {
   $ruta = ('{0}/v1/inventory?mode=sync&source={1}' -f $c.URL, $c.EQUIPO) + (PlataformaQs)
-  $a = @('-sS', '-K', '-', '-o', $resp, '--stderr', $err, '-w', '%{http_code}', '--max-time', '120', '--connect-timeout', '20',
+  $a = @('-sS', '-K', '-', '-o', $resp, '-D', "$resp.cab", '--stderr', $err, '-w', '%{http_code}', '--max-time', '120', '--connect-timeout', '20',
          '--proto', '=https', '--tlsv1.2', '-H', 'content-type: text/csv', '-H', "user-agent: vardiansec-cli/$VERSION (windows)",
          '--data-binary', "@$csv")
   if ($c.PROXY) { $a += @('--proxy', $c.PROXY) }
@@ -214,11 +214,15 @@ function Enviar {
 
     $intento = 1; $espera = $ESPERA
     while ($true) {
-      Set-Content -LiteralPath $resp -Value '' -NoNewline; Set-Content -LiteralPath $err -Value '' -NoNewline
+      Set-Content -LiteralPath $resp -Value '' -NoNewline; Set-Content -LiteralPath $err -Value '' -NoNewline; Set-Content -LiteralPath "$resp.cab" -Value '' -NoNewline
       $code = Llamar $curl $csv $resp $err $c
       if (@('409', '429', '500', '502', '503', '504', '000') -notcontains $code -or $intento -ge 4) { break }
       if ($code -eq '429') {
-        try { $ra = [int](Get-Content -LiteralPath $resp -Raw | ConvertFrom-Json).retry_after; if ($ra -gt $espera -and $ra -le 900) { $espera = $ra } } catch { }
+        # primero la cabecera Retry-After (en segundos); si no viene, retry_after del JSON
+        $ra = 0
+        try { $h = @(Get-Content -LiteralPath "$resp.cab" -ErrorAction Stop | Where-Object { $_ -match '^(?i)retry-after:\s*(\d+)\s*$' }); if ($h.Count) { $ra = [int]($h[-1] -replace '^(?i)retry-after:\s*', '').Trim() } } catch { }
+        if (-not $ra) { try { $ra = [int](Get-Content -LiteralPath $resp -Raw | ConvertFrom-Json).retry_after } catch { } }
+        if ($ra -gt $espera -and $ra -le 900) { $espera = $ra }
       }
       Log "AVISO: respuesta $code (intento $intento); reintento en $espera s"
       Di $(if ($code -eq '000') { "No hay conexión con la API; reintento en $espera s…" } else { "La API responde $code; reintento en $espera s…" })
@@ -242,16 +246,17 @@ function Enviar {
       '401' { Fallo '401: la API no acepta esta dirección o esta clave. Revisad las dos con: vardiansec configurar' }
       '403' {
         $ec = $(if ($j -and $j.error) { [string]$j.error } else { '' })
-        if ($ec -eq 'limit_reached') { Fallo "403: vuestro plan no admite tantos programas. La API dice: $msg. Pedidnos subir el límite o quitad programas desde el panel" }
+        if ($ec -eq 'otro_equipo') { Fallo ('403: esta clave ya está en uso en otro equipo; pide una nueva desde tu cuenta.' + $(if ($msg) { " La API dice: $msg" } else { '' })) }
+        elseif ($ec -eq 'limit_reached') { Fallo "403: vuestro plan no admite tantos programas. La API dice: $msg. Pedidnos subir el límite o quitad programas desde el panel" }
         elseif (@('', 'forbidden', 'unauthorized', 'invalid_key', 'invalid_api_key') -contains $ec) { Fallo '403: la API no acepta esta dirección o esta clave. Revisad las dos con: vardiansec configurar' }
         else { Fallo "403 ($ec): $msg" }
       }
-      '413' { Fallo '413: el inventario es demasiado grande para la API (más de 1 MB o de 10.000 programas)' }
-      '422' { Fallo "422: la API no acepta el inventario: $corto" }
+      '413' { Fallo ('413: ' + $(if ($msg) { $msg } else { 'el inventario es demasiado grande para la API (más de 1 MB o de 10.000 programas)' })) }
+      '422' { $ec = $(if ($j -and $j.error) { [string]$j.error } else { '' }); Fallo ('422' + $(if ($ec) { " ($ec)" } else { '' }) + ': ' + $(if ($msg) { $msg } else { 'la API no acepta el inventario' })) }
       default { Fallo "respuesta $code tras $intento intentos: $corto" }
     }
   } finally {
-    Remove-Item -LiteralPath $base, $csv, $resp, $err -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $base, $csv, $resp, "$resp.cab", $err -ErrorAction SilentlyContinue
     if ($tengo) { try { $mutex.ReleaseMutex() } catch { } }
   }
 }

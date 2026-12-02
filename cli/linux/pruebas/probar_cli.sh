@@ -90,6 +90,26 @@ comprueba "422 no se reintenta" "! $V enviar >/dev/null 2>&1 && [ \"\$(pide)\" =
 respuestas 4031
 out=$($V enviar 2>&1)
 comprueba "403 limit_reached explica el límite del plan, no la clave" "printf '%s' \"\$out\" | grep -q 'plan no admite' && printf '%s' \"\$out\" | grep -q 'allows up to 2' && ! printf '%s' \"\$out\" | grep -q 'clave no válida'"
+respuestas 4032
+out=$($V enviar 2>&1)
+comprueba "403 otro_equipo: mensaje propio y el de la API" "printf '%s' \"\$out\" | grep -q 'ya está en uso en otro equipo; pide una nueva desde tu cuenta' && printf '%s' \"\$out\" | grep -q 'another computer (test)'"
+respuestas 4131
+out=$($V enviar 2>&1)
+comprueba "413: enseña el message de la API" "printf '%s' \"\$out\" | grep -q '413: Inventory too large (test).'"
+respuestas 4221; antes=$(pide)
+out=$($V enviar 2>&1)
+comprueba "422 invalid_source: enseña el message y no reintenta" "printf '%s' \"\$out\" | grep -q '422 (invalid_source): source is not valid (test).' && [ \"\$(pide)\" = \"$((antes + 1))\" ]"
+respuestas 4222
+out=$($V enviar 2>&1)
+comprueba "422 empty: enseña el message" "printf '%s' \"\$out\" | grep -q '422 (empty): The inventory is empty (test).'"
+respuestas 4291 200; antes=$(pide)
+comprueba "429 respeta la cabecera Retry-After (2 s) y reintenta" "$V enviar >/dev/null 2>&1 && [ \"\$(pide)\" = \"$((antes + 2))\" ] && grep -q 'respuesta 429 (intento 1); reintento en 2 s' $T/estado/vardiansec.log"
+respuestas 200; antes=$(pide)
+sed -i "s|^URL=.*|URL=$URL/mi-cuenta/cli|" "$T/etc/config"
+comprueba "URL con ruta: se le añade /v1/inventory" "$V enviar --forzar >/dev/null 2>&1 && tail -1 $T/api/peticiones.jsonl | grep -q '\"ruta\": \"/mi-cuenta/cli/v1/inventory?mode=sync&source=servidor-1'"
+echo $CLAVE | $V configurar --url "$URL/mi-cuenta/cli/" --clave-stdin --equipo servidor-1 --ca "$T/cert.pem" >/dev/null 2>&1
+comprueba "URL con ruta y barra final: se quita la barra" "grep -qx 'URL=$URL/mi-cuenta/cli' $T/etc/config"
+sed -i "s|^URL=.*|URL=$URL|" "$T/etc/config"
 respuestas 200
 sed -i "s/^CLAVE=.*/CLAVE=$(printf 'b%.0s' $(seq 64))/" "$T/etc/config"
 out=$($V enviar 2>&1)

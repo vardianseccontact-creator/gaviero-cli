@@ -38,12 +38,19 @@ class H(BaseHTTPRequestHandler):
             429: {'ok': False, 'error': 'rate_limited', 'message': 'Too many requests.', 'retry_after': 1},
             503: {'ok': False, 'error': 'unavailable', 'message': 'Restarting.'},
             4031: {'ok': False, 'error': 'limit_reached', 'message': 'Your plan allows up to 2 programs. This change would leave 3.'},
+            4032: {'ok': False, 'error': 'otro_equipo', 'message': 'Key in use on another computer (test).'},
+            4131: {'ok': False, 'error': 'too_large', 'message': 'Inventory too large (test).'},
+            4221: {'ok': False, 'error': 'invalid_source', 'message': 'source is not valid (test).'},
+            4222: {'ok': False, 'error': 'empty', 'message': 'The inventory is empty (test).'},
+            4291: {'ok': False, 'error': 'rate_limited', 'message': 'Too many requests.'},   # solo la cabecera Retry-After
         }
         cuerpo_json = cuerpos.get(code, {'ok': False, 'error': 'x', 'message': 'x'})
-        if code == 4031: code = 403
+        extra = {'Retry-After': '2'} if code == 4291 else {}
+        code = {4031: 403, 4032: 403, 4131: 413, 4221: 422, 4222: 422, 4291: 429}.get(code, code)
         b = json.dumps(cuerpo_json).encode()
         self.send_response(code)
         self.send_header('content-type', 'application/json'); self.send_header('content-length', str(len(b)))
+        for k, v in extra.items(): self.send_header(k, v)
         self.end_headers(); self.wfile.write(b)
 
 srv = ThreadingHTTPServer(('127.0.0.1', puerto), H)
