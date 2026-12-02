@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programa vardiansec</title>
+<style>
+:root{--bg:#ffffff;--fg:#1d2433;--suave:#5b6577;--borde:#dfe3ea;--caja:#f5f7fa;--acento:#1f5fa8;--aviso:#fff6e0;--aviso-borde:#e8c46a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14171d;--fg:#e6e9ef;--suave:#a2abba;--borde:#2c323c;--caja:#1c2028;--acento:#7fb0ef;--aviso:#2a2416;--aviso-borde:#7a6328}}
+:root[data-theme="dark"]{--bg:#14171d;--fg:#e6e9ef;--suave:#a2abba;--borde:#2c323c;--caja:#1c2028;--acento:#7fb0ef;--aviso:#2a2416;--aviso-borde:#7a6328}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.7rem;margin:0 0 4px}
+h2{font-size:1.25rem;margin:36px 0 8px;padding-top:12px;border-top:1px solid var(--borde)}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p.sub{color:var(--suave);margin:0 0 20px}
+a{color:var(--acento)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--caja);border:1px solid var(--borde);border-radius:4px;padding:1px 5px}
+pre{position:relative;background:var(--caja);border:1px solid var(--borde);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:8px 0 14px}
+pre code{background:none;border:0;padding:0;white-space:pre}
+.copiar{position:absolute;top:6px;right:6px;font:inherit;font-size:.8rem;background:var(--bg);color:var(--fg);border:1px solid var(--borde);border-radius:6px;padding:2px 8px;cursor:pointer}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:.95rem}
+.tabla{overflow-x:auto}
+th,td{border:1px solid var(--borde);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--caja)}
+.aviso{background:var(--aviso);border:1px solid var(--aviso-borde);border-radius:8px;padding:10px 14px;margin:12px 0}
+ol li,ul li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Kit de inventario</h1>
+<p class="sub">VardianSec · Cómo sacar la lista de software de vuestros equipos en unos 10 minutos y subirla a vuestra cuenta.</p>
+<h1>Programa vardiansec para Linux</h1>
+<p class="sub">VardianSec · Se instala una vez en cada equipo y, desde entonces, manda solo cada día la lista de software instalado con sus versiones exactas.</p>
+
+<div class="aviso"><strong>Qué se envía y qué no.</strong> Solo el nombre de cada paquete, su versión exacta y su identificador de paquete (purl, con la edición de la distribución), el sistema operativo y las imágenes de contenedor descargadas. No se envían ficheros, usuarios, contraseñas ni datos de vuestro trabajo. Podéis verlo antes con <code>sudo vardiansec ver</code>.</div>
+
+<h2>Qué necesitáis</h2>
+<ul>
+<li>Un equipo Linux: Debian, Ubuntu, Red Hat, Rocky, Alma, SUSE o Alpine.</li>
+<li>Ser administrador del equipo (<code>sudo</code>).</li>
+<li><code>curl</code> instalado (casi siempre viene ya).</li>
+<li>Conexión con vuestra API (si solo responde dentro de vuestra VPN, la VPN encendida en ese equipo).</li>
+<li>La dirección de vuestra API (<code>https://api-…vardiansec.com</code>) y vuestra clave. La clave la tenéis en vuestro gestor de contraseñas: no la mandéis por correo ni la peguéis en un chat.</li>
+</ul>
+
+<h2>1. Instalar</h2>
+<p>En el equipo, dentro de la carpeta que os hemos dado (la que tiene <code>instalar.sh</code>):</p>
+<pre><code>sudo sh instalar.sh</code></pre>
+<p>Os pedirá la dirección de la API, la clave (no se ve al escribirla) y el nombre del equipo tal como queréis verlo en vuestra lista. Para probar que funciona:</p>
+<pre><code>sudo vardiansec enviar</code></pre>
+<p>Si todo va bien, veréis «Hecho» y, en vuestro panel, «Mi software» ya muestra los programas de este equipo.</p>
+
+<h3>Elegir la hora</h3>
+<p>Por defecto se envía cada día a una hora fija entre las 09:00 y las 11:00, distinta en cada equipo para que no lleguen todos a la vez. Para otra franja (por ejemplo de 13:00 a 15:00):</p>
+<pre><code>sudo sh instalar.sh --hora 13:00</code></pre>
+<p>Si el equipo estaba apagado a esa hora, se envía al encenderlo.</p>
+
+<h3>Instalar en muchos equipos sin preguntas</h3>
+<p>Para herramientas como Ansible o un script vuestro. La clave se lee de un fichero, nunca va escrita en la orden:</p>
+<pre><code>sudo sh instalar.sh --hora 09:00 --url https://api-xxxx.vardiansec.com --clave-stdin &lt; clave.txt</code></pre>
+<p>El nombre del equipo será el de la máquina; para otro, añadid <code>--equipo nombre</code>. Si salís a internet por un proxy, añadid <code>--proxy http://proxy:3128</code>. Borrad <code>clave.txt</code> al terminar.</p>
+
+<h2>2. Uso diario</h2>
+<div class="tabla"><table>
+<tr><th>Orden</th><th>Para qué</th></tr>
+<tr><td><code>sudo vardiansec estado</code></td><td>A qué API manda, cuándo es el próximo envío, cuándo fue el último bueno y las últimas líneas del registro.</td></tr>
+<tr><td><code>sudo vardiansec ver</code></td><td>Enseña el inventario sin enviar nada. Con un nombre de fichero (<code>sudo vardiansec ver inventario.csv</code>) lo guarda entero.</td></tr>
+<tr><td><code>sudo vardiansec enviar</code></td><td>Lo manda ahora mismo, sin esperar a la hora.</td></tr>
+<tr><td><code>sudo vardiansec configurar</code></td><td>Cambiar la dirección, la clave o el nombre del equipo.</td></tr>
+<tr><td><code>sudo vardiansec desinstalar</code></td><td>Lo quita todo de este equipo.</td></tr>
+</table></div>
+
+<h2>3. Cómo funciona</h2>
+<ul>
+<li>Cada equipo sube <strong>solo su parte</strong> de vuestra lista, con su nombre. Lo que instaláis aparece, lo que actualizáis cambia de versión y lo que desinstaláis se quita. No se toca lo que suben los demás equipos ni lo que añadisteis a mano en el panel.</li>
+<li>Se usa el nombre del paquete de origen y su versión exacta, con la edición de la distribución. Así se compara con los avisos de seguridad de vuestra propia distribución, que a menudo corrige un fallo sin cambiar el número de versión principal.</li>
+<li><strong>Protecciones:</strong> si un día el inventario sale vacío, o con menos de la mitad de programas que la vez anterior, no se sube nada y queda apuntado en el registro. Si es correcto (por ejemplo, habéis quitado muchos programas), <code>sudo vardiansec enviar --forzar</code>.</li>
+<li>Si la API está ocupada o se está reiniciando, lo vuelve a intentar hasta 3 veces (a los 30 segundos, 2 minutos y 8 minutos).</li>
+<li>La clave queda en <code>/etc/vardiansec/config</code>, que solo puede leer el administrador. Nunca aparece en la lista de procesos del equipo.</li>
+<li>La tarea diaria corre con permisos de solo lectura sobre el sistema: no puede instalar, cambiar ni borrar nada.</li>
+<li>Las imágenes de Docker o Podman se incluyen si están instaladas.</li>
+</ul>
+<div class="tabla"><table>
+<tr><th>Dónde</th><th>Qué hay</th></tr>
+<tr><td><code>/opt/vardiansec/</code></td><td>El programa</td></tr>
+<tr><td><code>/etc/vardiansec/config</code></td><td>Dirección, clave y nombre del equipo (solo administrador)</td></tr>
+<tr><td><code>/var/lib/vardiansec/vardiansec.log</code></td><td>Registro de cada envío</td></tr>
+<tr><td><code>vardiansec.timer</code> (o <code>/etc/cron.d/vardiansec</code> si el equipo no usa systemd)</td><td>La tarea diaria</td></tr>
+</table></div>
+
+<h2>4. Actualizar o quitar</h2>
+<p>Para actualizar, lanzad otra vez <code>sudo sh instalar.sh</code> desde la carpeta nueva: se conserva la configuración. Para quitarlo:</p>
+<pre><code>sudo vardiansec desinstalar</code></pre>
+<p>Los programas que ese equipo ya subió siguen en vuestra lista: quitadlos desde el panel si ya no los queréis. Si cambiáis el nombre del equipo, lo que subía con el nombre antiguo también se quita desde el panel.</p>
+
+<h2>Si algo falla</h2>
+<div class="tabla"><table>
+<tr><th>Mensaje</th><th>Qué hacer</th></tr>
+<tr><td>«No se pudo conectar»</td><td>Comprobad la conexión (y la VPN, si la usáis) y volved a probar con <code>sudo vardiansec enviar</code>.</td></tr>
+<tr><td>«Clave no válida»</td><td><code>sudo vardiansec configurar</code> y escribid la clave otra vez.</td></tr>
+<tr><td>«menos de la mitad que la vez anterior»</td><td>Comprobad con <code>sudo vardiansec ver</code> que el inventario está bien y, si lo está, <code>sudo vardiansec enviar --forzar</code>.</td></tr>
+<tr><td>«vuestro plan no admite tantos programas»</td><td>Escribidnos para subir el límite, o quitad programas desde el panel.</td></tr>
+<tr><td>«demasiado grande»</td><td>Más de 1 MB o de 10.000 programas en un solo equipo. Escribidnos.</td></tr>
+<tr><td>«Tarea diaria: no programada»</td><td>Volved a lanzar <code>sudo sh instalar.sh</code>. Sin systemd, hace falta el paquete <code>cron</code> (o <code>cronie</code>).</td></tr>
+</table></div>
+<p>Para cualquier duda, escribidnos o llamadnos: lo instalamos con vosotros en una llamada de 30 minutos.</p>
+</main>
+<script>
+document.querySelectorAll('pre').forEach(function(p){
+  var b=document.createElement('button'); b.className='copiar'; b.type='button'; b.textContent='Copiar';
+  b.addEventListener('click',function(){
+    var t=p.querySelector('code').innerText;
+    try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copiado';setTimeout(function(){b.textContent='Copiar'},1500)})}catch(e){}
+  });
+  p.appendChild(b);
+});
+</script>
+</body>
+</html>

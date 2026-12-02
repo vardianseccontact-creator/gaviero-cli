@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vardiansec para Windows</title>
+<style>
+:root{--bg:#ffffff;--fg:#1d2433;--suave:#5b6577;--borde:#dfe3ea;--caja:#f5f7fa;--acento:#1f5fa8;--aviso:#fff6e0;--aviso-borde:#e8c46a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#14171d;--fg:#e6e9ef;--suave:#a2abba;--borde:#2c323c;--caja:#1c2028;--acento:#7fb0ef;--aviso:#2a2416;--aviso-borde:#7a6328}}
+:root[data-theme="dark"]{--bg:#14171d;--fg:#e6e9ef;--suave:#a2abba;--borde:#2c323c;--caja:#1c2028;--acento:#7fb0ef;--aviso:#2a2416;--aviso-borde:#7a6328}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.7rem;margin:0 0 4px}
+h2{font-size:1.25rem;margin:36px 0 8px;padding-top:12px;border-top:1px solid var(--borde)}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p.sub{color:var(--suave);margin:0 0 20px}
+a{color:var(--acento)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:var(--caja);border:1px solid var(--borde);border-radius:4px;padding:1px 5px}
+pre{position:relative;background:var(--caja);border:1px solid var(--borde);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:8px 0 14px}
+pre code{background:none;border:0;padding:0;white-space:pre}
+.copiar{position:absolute;top:6px;right:6px;font:inherit;font-size:.8rem;background:var(--bg);color:var(--fg);border:1px solid var(--borde);border-radius:6px;padding:2px 8px;cursor:pointer}
+table{border-collapse:collapse;width:100%;margin:8px 0 16px;font-size:.95rem}
+.tabla{overflow-x:auto}
+th,td{border:1px solid var(--borde);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--caja)}
+.aviso{background:var(--aviso);border:1px solid var(--aviso-borde);border-radius:8px;padding:10px 14px;margin:12px 0}
+ol li,ul li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Programa vardiansec para Windows</h1>
+<p class="sub">VardianSec · Se instala una vez en cada equipo y, desde entonces, manda solo cada día la lista de programas instalados con sus versiones.</p>
+
+<div class="aviso"><strong>Qué se envía y qué no.</strong> Solo el nombre de cada programa, su versión, su fabricante y la versión de Windows. Incluye los programas instalados para todo el equipo y los instalados solo para cada usuario. No se envían ficheros, nombres de usuario, contraseñas ni datos de vuestro trabajo. Podéis verlo antes con <code>vardiansec ver</code>.</div>
+
+<h2>Qué necesitáis</h2>
+<ul>
+<li>Windows 10 (versión 1803 o posterior), Windows 11 o Windows Server 2019 o posterior.</li>
+<li>Una cuenta de administrador del equipo.</li>
+<li>Conexión con vuestra API (si solo responde dentro de vuestra VPN, la VPN instalada en ese equipo).</li>
+<li>La dirección de vuestra API (<code>https://api-…vardiansec.com</code>) y vuestra clave. La clave la tenéis en vuestro gestor de contraseñas: no la mandéis por correo ni la peguéis en un chat.</li>
+</ul>
+
+<h2>1. Instalar</h2>
+<p>Abrid CMD con «Ejecutar como administrador», entrad en la carpeta que os hemos dado (la que tiene <code>instalar.cmd</code>) y escribid:</p>
+<pre><code>instalar</code></pre>
+<p>Os pedirá la dirección de la API, la clave (no se ve al escribirla) y el nombre del equipo tal como queréis verlo en vuestra lista. Después, en una ventana <strong>nueva</strong> de CMD como administrador, probad que funciona:</p>
+<pre><code>vardiansec enviar</code></pre>
+<p>Si todo va bien, veréis «Hecho» y, en vuestro panel, «Mi software» ya muestra los programas de este equipo.</p>
+
+<h3>Elegir la hora</h3>
+<p>Por defecto se envía cada día a una hora fija entre las 09:00 y las 11:00, distinta en cada equipo para que no lleguen todos a la vez, y también al encender el equipo si ese día aún no se envió. Para otra franja (por ejemplo de 13:00 a 15:00):</p>
+<pre><code>instalar -Hora 13:00</code></pre>
+<p>La tarea funciona aunque nadie haya iniciado sesión en el equipo.</p>
+
+<h3>Instalar en muchos equipos sin preguntas</h3>
+<p>Para una directiva de grupo, Intune o un script vuestro. La clave se lee de un fichero, nunca va escrita en la orden:</p>
+<pre><code>instalar -Hora 09:00 -Url https://api-xxxx.vardiansec.com -ClaveArchivo clave.txt</code></pre>
+<p>El nombre del equipo será el de Windows; para otro, añadid <code>-Equipo nombre</code>. Si salís a internet por un proxy, añadid <code>-Proxy http://proxy:3128</code>. Borrad <code>clave.txt</code> al terminar.</p>
+
+<h2>2. Uso diario</h2>
+<p>Todas las órdenes, en CMD como administrador:</p>
+<div class="tabla"><table>
+<tr><th>Orden</th><th>Para qué</th></tr>
+<tr><td><code>vardiansec estado</code></td><td>A qué API manda, cuándo es la próxima ejecución, cuándo fue el último envío bueno y las últimas líneas del registro.</td></tr>
+<tr><td><code>vardiansec ver</code></td><td>Enseña el inventario sin enviar nada. Con un nombre de fichero (<code>vardiansec ver inventario.csv</code>) lo guarda entero.</td></tr>
+<tr><td><code>vardiansec enviar</code></td><td>Lo manda ahora mismo, sin esperar a la hora.</td></tr>
+<tr><td><code>vardiansec configurar</code></td><td>Cambiar la dirección, la clave o el nombre del equipo.</td></tr>
+<tr><td><code>vardiansec desinstalar</code></td><td>Lo quita todo de este equipo.</td></tr>
+</table></div>
+
+<h2>3. Cómo funciona</h2>
+<ul>
+<li>Cada equipo sube <strong>solo su parte</strong> de vuestra lista, con su nombre. Lo que instaláis aparece, lo que actualizáis cambia de versión y lo que desinstaláis se quita. No se toca lo que suben los demás equipos ni lo que añadisteis a mano en el panel.</li>
+<li>Los programas instalados solo para un usuario se leen cuando ese usuario tiene la sesión abierta. Si un día no entra, se usa lo que se vio la última vez, para que sus programas no desaparezcan de la lista.</li>
+<li><strong>Protecciones:</strong> si un día el inventario sale vacío, o con menos de la mitad de programas que la vez anterior, no se sube nada y queda apuntado en el registro. Si es correcto, <code>vardiansec enviar -Forzar</code>.</li>
+<li>Si la API está ocupada o se está reiniciando, lo vuelve a intentar hasta 3 veces (a los 30 segundos, 2 minutos y 8 minutos).</li>
+<li>La clave queda en <code>C:\ProgramData\VardianSec\config</code>, que solo pueden leer el sistema y los administradores. Nunca aparece en la lista de procesos del equipo.</li>
+</ul>
+<div class="tabla"><table>
+<tr><th>Dónde</th><th>Qué hay</th></tr>
+<tr><td><code>C:\Program Files\VardianSec\</code></td><td>El programa</td></tr>
+<tr><td><code>C:\ProgramData\VardianSec\config</code></td><td>Dirección, clave y nombre del equipo (solo administradores)</td></tr>
+<tr><td><code>C:\ProgramData\VardianSec\estado\vardiansec.log</code></td><td>Registro de cada envío</td></tr>
+<tr><td>Programador de tareas: «VardianSec CLI inventario»</td><td>La tarea diaria (como SYSTEM)</td></tr>
+</table></div>
+<p>Si ya usabais la sincronización diaria del kit de inventario (carpeta <code>automatico</code>), quitadla con <code>programar_windows.ps1 -Quitar</code>: este programa la sustituye.</p>
+
+<h2>4. Actualizar o quitar</h2>
+<p>Para actualizar, lanzad otra vez <code>instalar</code> desde la carpeta nueva: se conserva la configuración. Para quitarlo:</p>
+<pre><code>vardiansec desinstalar</code></pre>
+<p>Los programas que ese equipo ya subió siguen en vuestra lista: quitadlos desde el panel si ya no los queréis.</p>
+
+<h2>Si algo falla</h2>
+<div class="tabla"><table>
+<tr><th>Mensaje</th><th>Qué hacer</th></tr>
+<tr><td>«"vardiansec" no se reconoce como un comando»</td><td>Abrid una ventana nueva de CMD: la que estaba abierta al instalar no ve el comando todavía.</td></tr>
+<tr><td>«no puedo leer … Abre CMD como administrador»</td><td>La clave solo la pueden leer los administradores: abrid CMD con «Ejecutar como administrador».</td></tr>
+<tr><td>«No se pudo conectar»</td><td>Comprobad la conexión (y la VPN, si la usáis) y volved a probar con <code>vardiansec enviar</code>.</td></tr>
+<tr><td>«Clave no válida»</td><td><code>vardiansec configurar</code> y escribid la clave otra vez.</td></tr>
+<tr><td>«vuestro plan no admite tantos programas»</td><td>Escribidnos para subir el límite, o quitad programas desde el panel.</td></tr>
+<tr><td>«menos de la mitad que la vez anterior»</td><td>Comprobad con <code>vardiansec ver</code> que el inventario está bien y, si lo está, <code>vardiansec enviar -Forzar</code>.</td></tr>
+</table></div>
+<p>Para cualquier duda, escribidnos o llamadnos: lo instalamos con vosotros en una llamada de 30 minutos.</p>
+</main>
+<script>
+document.querySelectorAll('pre').forEach(function(p){
+  var b=document.createElement('button'); b.className='copiar'; b.type='button'; b.textContent='Copiar';
+  b.addEventListener('click',function(){
+    var t=p.querySelector('code').innerText;
+    try{navigator.clipboard.writeText(t).then(function(){b.textContent='Copiado';setTimeout(function(){b.textContent='Copiar'},1500)})}catch(e){}
+  });
+  p.appendChild(b);
+});
+</script>
+</body>
+</html>

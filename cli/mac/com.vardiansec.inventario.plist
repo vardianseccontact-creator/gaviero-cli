@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- VardianSec · Envío diario del inventario de este Mac (lo deja instalar.sh en /Library/LaunchDaemons; lo quita desinstalar.sh).
+     Cada día a la hora de abajo (fija al azar en la franja elegida) y al arrancar; la opción si-toca evita repetir si ya se envió
+     en las últimas 20 horas. Si el Mac estaba dormido a esa hora, launchd lo lanza al despertar. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.vardiansec.inventario</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/vardiansec/vardiansec</string>
+    <string>enviar</string>
+    <string>--programado</string>
+    <string>--si-toca</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>9</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+  <key>StandardErrorPath</key><string>/var/db/vardiansec/launchd.err</string>
+</dict>
+</plist>

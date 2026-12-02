@@ -1,0 +1,16 @@
+# paquetes generados con cli/empaquetar.sh
+cli/dist/
+dist/
+*.tar.gz
+*.zip
+*.sha256
+# inventarios y claves de prueba: nunca al repositorio
+inventario_*.csv
+*.csv
+clave*.txt
+key*.txt
+config
+*.log
+# sistema
+.DS_Store
+Thumbs.db

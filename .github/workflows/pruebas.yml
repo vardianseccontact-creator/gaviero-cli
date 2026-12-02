@@ -1,0 +1,20 @@
+name: pruebas
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          shellcheck -S error cli/linux/vardiansec cli/linux/*.sh cli/mac/*.sh cli/empaquetar.sh kit_inventario/*.sh cli/linux/pruebas/probar_cli.sh
+      - name: probar_cli.sh
+        run: sh cli/linux/pruebas/probar_cli.sh

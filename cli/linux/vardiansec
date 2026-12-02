@@ -1,0 +1,304 @@
+#!/bin/sh
+# VardianSec · Comando «vardiansec» para Linux y macOS (fase 1 del CLI instalable)
+#
+# Saca el inventario de software de este equipo con el script del kit (en Linux, inventario_linux.sh: paquetes de origen con su versión exacta
+# y su purl con ?distro=, el sistema y las imágenes de contenedor) y lo manda a la API de VardianSec como «la parte de
+# este equipo» de vuestra lista:  POST <API>/webhook/api/inventory?mode=sync&source=<equipo>
+#
+# Uso:
+#   vardiansec configurar     pide la dirección de la API, la clave y el nombre del equipo
+#   vardiansec ver [f.csv]    muestra el inventario sin enviar nada (con un fichero, lo guarda ahí)
+#   vardiansec enviar         lo manda ahora (lo hace solo cada día la tarea que deja el instalador)
+#   vardiansec estado         configuración, próxima ejecución y últimos envíos
+#   vardiansec desinstalar    lo quita todo de este equipo
+#   vardiansec version
+#
+# Opciones de «enviar»: --forzar (sube aunque haya menos de la mitad de programas que la vez anterior),
+#   --sin-contenedores, --sin-paquetes (Linux) y --sin-brew (macOS), que se pasan al inventario.
+# Opciones de «configurar», para instalar en muchos equipos sin preguntas:
+#   --url https://api-xxxx.vardiansec.com  --clave-stdin (lee la clave de la entrada)  --equipo <nombre>  --proxy <url>  --ca <fichero.pem>
+#
+# Solo usa la ruta inventory de la API.
+
+set -u
+VERSION="1.2.0"
+umask 077
+
+# Rutas. Las variables VARDIANSEC_* solo sirven para las pruebas (tests_cli.sh); instalado, no hace falta tocarlas.
+# 19-11-2026: también macOS (inventario_mac.sh, programa en /usr/local/vardiansec, registro en /var/db/vardiansec, tarea con launchd)
+SO=${VARDIANSEC_SO:-$(uname -s 2>/dev/null)}
+if [ "$SO" = Darwin ]; then INV=inventario_mac.sh; LIB_DEF=/usr/local/vardiansec; ESTADO_DEF=/var/db/vardiansec; SO_UA=macos
+else INV=inventario_linux.sh; LIB_DEF=/opt/vardiansec; ESTADO_DEF=/var/lib/vardiansec; SO_UA=linux; fi
+# Si lo lanza el enlace de /usr/local/bin, dirname apunta a /usr/local/bin: se resuelve el enlace o se usa la carpeta por defecto
+LIB=${VARDIANSEC_LIB:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}
+[ -f "$LIB/$INV" ] || LIB=$LIB_DEF
+CONF=${VARDIANSEC_CONF:-/etc/vardiansec/config}
+ESTADO=${VARDIANSEC_ESTADO:-$ESTADO_DEF}
+LOG="$ESTADO/vardiansec.log"
+ESPERA=${VARDIANSEC_ESPERA:-30}   # segundos antes del 1.er reintento; luego x4 (30 s, 2 min, 8 min)
+PROGRAMADO=0
+
+di() { [ "$PROGRAMADO" = 1 ] || printf '%s\n' "$*"; }
+err() { printf '%s\n' "$*" >&2; }
+log() { mkdir -p "$ESTADO" 2>/dev/null; printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG" 2>/dev/null; }
+fallo() { log "ERROR: $1"; err "Error: $1"; exit "${2:-1}"; }
+
+# Lee una clave del fichero de configuración sin ejecutarlo (nunca se hace «source» de él)
+leer() { [ -r "$CONF" ] || return 0; sed -n "s/^$1=//p" "$CONF" | tail -1 | tr -d '\r'; }
+
+nombre_equipo() {
+  e=$(hostname 2>/dev/null || cat /etc/hostname 2>/dev/null)
+  e=$(printf '%s' "$e" | tr -c 'A-Za-z0-9._-' '-' | sed 's/^[^A-Za-z0-9]*//; s/-*$//' | cut -c1-64)
+  printf '%s' "${e:-linux}"
+}
+
+valida_url() { case "$1" in https://?*) ;; *) return 1 ;; esac; case "$1" in *[!A-Za-z0-9.:/_-]*) return 1 ;; esac; }
+valida_clave() { case "$1" in ''|*[!A-Za-z0-9._~+/=-]*) return 1 ;; esac; [ ${#1} -ge 16 ] && [ ${#1} -le 256 ]; }
+valida_equipo() { printf '%s' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'; }
+
+# ---------------------------------------------------------------------------------------------------------------- configurar
+configurar() {
+  url=""; clave=""; equipo=""; proxy=""; ca=""; stdin=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --url) url=${2:-}; shift ;;
+      --equipo) equipo=${2:-}; shift ;;
+      --proxy) proxy=${2:-}; shift ;;
+      --ca) ca=${2:-}; shift ;;
+      --clave-stdin) stdin=1 ;;
+      *) fallo "opción desconocida: $1" 2 ;;
+    esac
+    shift
+  done
+  d=$(dirname "$CONF")
+  { mkdir -p "$d" && [ -w "$d" ]; } || fallo "no puedo escribir en $d. Lánzalo con sudo." 2
+  ant_url=$(leer URL); ant_eq=$(leer EQUIPO); ant_clave=$(leer CLAVE)
+
+  [ "$stdin" = 1 ] && [ -z "$url" ] && fallo "con --clave-stdin hay que dar también --url" 2
+  if [ -z "$url" ]; then
+    printf 'Dirección de vuestra API%s: ' "${ant_url:+ [$ant_url]}"; read -r url || true
+    url=${url:-$ant_url}
+  fi
+  url=$(printf '%s' "$url" | tr -d ' \r\n'); url=${url%/}
+  valida_url "$url" || fallo "la dirección tiene que empezar por https:// (por ejemplo https://api-abcdef.vardiansec.com)" 2
+
+  if [ "$stdin" = 1 ]; then read -r clave || true
+  else
+    printf 'Clave de la API (no se ve al escribir)%s: ' "${ant_clave:+ [Intro = dejar la actual]}"
+    stty -echo 2>/dev/null; read -r clave || true; stty echo 2>/dev/null; echo
+    clave=${clave:-$ant_clave}
+  fi
+  clave=$(printf '%s' "$clave" | tr -d ' \r\n')
+  case "$clave" in X-API-Key:*|x-api-key:*) clave=${clave#*:} ;; esac
+  valida_clave "$clave" || fallo "la clave no parece válida (de 16 a 256 letras, números o ._~+/=-)" 2
+
+  if [ -z "$equipo" ] && [ "$stdin" = 0 ]; then
+    def=${ant_eq:-$(nombre_equipo)}
+    printf 'Nombre de este equipo en vuestra lista [%s]: ' "$def"; read -r equipo || true
+    equipo=${equipo:-$def}
+  fi
+  equipo=${equipo:-${ant_eq:-$(nombre_equipo)}}
+  valida_equipo "$equipo" || fallo "el nombre del equipo solo puede llevar letras, números, puntos, guiones y _ (hasta 64)" 2
+  [ -z "$ca" ] || [ -r "$ca" ] || fallo "no encuentro el certificado $ca" 2
+  case "$proxy" in ''|http://*|https://*|socks5://*|socks5h://*) ;; *) fallo "el proxy tiene que empezar por http://, https:// o socks5://" 2 ;; esac
+  case "$proxy$ca" in *[\"\\]*|*'
+'*) fallo "el proxy o la ruta del certificado llevan caracteres no permitidos" 2 ;; esac
+
+  tmp="$CONF.nuevo.$$"
+  { printf '# VardianSec · configuración del comando vardiansec (%s). Solo la puede leer el administrador.\n' "$(date '+%Y-%m-%d')"
+    printf 'URL=%s\nCLAVE=%s\nEQUIPO=%s\n' "$url" "$clave" "$equipo"
+    [ -z "$proxy" ] || printf 'PROXY=%s\n' "$proxy"
+    [ -z "$ca" ] || printf 'CA=%s\n' "$ca"
+  } > "$tmp" && chmod 600 "$tmp" && mv -f "$tmp" "$CONF" || { rm -f "$tmp"; fallo "no se pudo guardar $CONF" 2; }
+  log "Configurado: $url, equipo $equipo"
+  echo "Guardado en $CONF (solo lo puede leer el administrador)."
+  echo "Pruébalo ahora con:  sudo vardiansec enviar"
+}
+
+# ---------------------------------------------------------------------------------------------------------------- inventario
+# Deja el CSV del kit en $1. Devuelve el número de programas.
+# Las opciones de un sistema se ignoran en el otro (así la misma orden vale en los dos)
+opcion_inv() {
+  if [ "$SO" = Darwin ]; then [ "$1" != --sin-brew ] || printf '%s' "$1"
+  else [ "$1" = --sin-brew ] || printf '%s' "$1"; fi
+}
+hay_kit() { [ -f "$LIB/$INV" ] || fallo "no encuentro $LIB/$INV (¿está bien instalado?)" 2; }
+inventario() {
+  shift_args=$2
+  # shellcheck disable=SC2086
+  sh "$LIB/$INV" "$1" $shift_args > /dev/null 2>"$1.err"
+  rm -f "$1.err"
+  [ -s "$1" ] || { echo 0; return; }
+  echo $(($(grep -c . "$1") - 1))
+}
+
+ver() {
+  dest=""; extra=""
+  for a in "$@"; do case "$a" in --sin-contenedores|--sin-paquetes|--sin-brew) extra="$extra $(opcion_inv "$a")" ;; -*) fallo "opción desconocida: $a" 2 ;; *) dest=$a ;; esac; done
+  hay_kit
+  csv=$(mktemp) || exit 1; trap 'rm -f "$csv"' EXIT INT TERM
+  n=$(inventario "$csv" "$extra")
+  echo "Inventario de este equipo: $n programas (no se ha enviado nada)."
+  [ "$n" -gt 0 ] || exit 1
+  # Recuento por la columna «origen» (en Linux es la última; en macOS va antes del purl)
+  awk -F, 'NR==1 {for (i=1;i<=NF;i++) if ($i=="origen") c=i; next} {print (c ? $c : $NF)}' "$csv" | sort | uniq -c | sort -rn | while read -r c o; do printf '  %6d  %s\n' "$c" "$o"; done
+  if [ -n "$dest" ]; then cp "$csv" "$dest" && chmod 644 "$dest" && echo "Guardado en $dest"
+  else echo; echo "Primeras filas:"; head -11 "$csv"; echo "…  (para verlo entero: vardiansec ver inventario.csv)"; fi
+}
+
+# ---------------------------------------------------------------------------------------------------------------- enviar
+# Desde la 1.2.0, el sistema de este equipo va en la dirección (os, os_version, distro, distro_codename), solo con
+# letras, números, puntos, guiones y _ (lo que admite la API). En Linux sale de /etc/os-release; en macOS, de sw_vers.
+OSREL=${VARDIANSEC_OS_RELEASE:-/etc/os-release}
+limpia_qs() { printf '%s' "$1" | tr -cd 'A-Za-z0-9._-' | cut -c1-"$2"; }
+osrel() { [ -r "$OSREL" ] && sed -n "s/^$1=//p" "$OSREL" | tail -1 | tr -d "\"'\r"; }
+plataforma_qs() {
+  if [ "$SO" = Darwin ]; then
+    v=$(limpia_qs "${VARDIANSEC_SW_VERS:-$(sw_vers -productVersion 2>/dev/null)}" 40)
+    printf '&os=macos%s' "${v:+&os_version=$v}"
+  else
+    d=$(limpia_qs "$(osrel ID | tr 'A-Z' 'a-z')" 32); v=$(limpia_qs "$(osrel VERSION_ID)" 40); c=$(limpia_qs "$(osrel VERSION_CODENAME | tr 'A-Z' 'a-z')" 32)
+    printf '&os=linux%s%s%s' "${v:+&os_version=$v}" "${d:+&distro=$d}" "${c:+&distro_codename=$c}"
+  fi
+}
+
+# Llama a la API. La clave va por la entrada de curl (-K -), nunca en la línea de comandos, para que no se vea con «ps».
+llamar() {
+  # $1 fichero, $2 respuesta; deja el código HTTP en la salida («000» si no conecta)
+  ruta="$URL/webhook/api/inventory?mode=sync&source=$EQUIPO$(plataforma_qs)"
+  printf 'header = "X-API-Key: %s"\n' "$CLAVE" | curl -sS -K - -o "$2" -w '%{http_code}' --max-time 120 --connect-timeout 20 \
+    --proto =https --tlsv1.2 ${PROXY:+--proxy "$PROXY"} ${CA:+--cacert "$CA"} \
+    -H "content-type: text/csv" -H "user-agent: vardiansec-cli/$VERSION ($SO_UA)" \
+    --data-binary "@$1" "$ruta" 2>>"$2.err" || true
+}
+
+enviar() {
+  forzar=0; extra=""; si_toca=0
+  for a in "$@"; do
+    case "$a" in
+      --forzar) forzar=1 ;;
+      --programado) PROGRAMADO=1 ;;
+      --si-toca) si_toca=1 ;;   # al arrancar: solo si no hubo un envío bueno en las últimas 20 horas
+      --sin-contenedores|--sin-paquetes|--sin-brew) extra="$extra $(opcion_inv "$a")" ;;
+      *) fallo "opción desconocida: $a" 2 ;;
+    esac
+  done
+  [ -r "$CONF" ] || fallo "falta la configuración ($CONF). Ejecuta: sudo vardiansec configurar" 2
+  URL=$(leer URL); CLAVE=$(leer CLAVE); EQUIPO=$(leer EQUIPO); PROXY=$(leer PROXY); CA=$(leer CA)
+  EQUIPO=${EQUIPO:-$(nombre_equipo)}
+  valida_url "$URL" || fallo "URL no válida en $CONF" 2
+  valida_clave "$CLAVE" || fallo "CLAVE no válida en $CONF" 2
+  valida_equipo "$EQUIPO" || fallo "EQUIPO no válido en $CONF" 2
+  mkdir -p "$ESTADO" || fallo "no puedo escribir en $ESTADO" 2
+
+  if [ "$si_toca" = 1 ] && [ -f "$ESTADO/ultimo_ok" ]; then
+    hace=$(( $(date +%s) - $(cat "$ESTADO/ultimo_ok" 2>/dev/null || echo 0) ))
+    [ "$hace" -lt 72000 ] && exit 0
+  fi
+
+  # Un solo envío a la vez (la tarea diaria y uno a mano)
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$ESTADO/.cerrojo"
+    flock -n 9 || { di "Ya hay un envío en marcha."; log "AVISO: ya había un envío en marcha"; exit 0; }
+  fi
+
+  hay_kit
+  csv=$(mktemp) || exit 1; resp=$(mktemp) || exit 1
+  trap 'rm -f "$csv" "$resp" "$resp.err"' EXIT INT TERM
+  total=$(inventario "$csv" "$extra")
+  case "$total" in ''|*[!0-9]*) total=0 ;; esac
+  [ "$total" -ge 1 ] || fallo "el inventario ha salido vacío; no se sube nada"
+  antes=$(cat "$ESTADO/ultimo_total" 2>/dev/null || echo 0)
+  case "$antes" in ''|*[!0-9]*) antes=0 ;; esac
+  if [ "$forzar" = 0 ] && [ "$antes" -gt 0 ] && [ $((total * 2)) -lt "$antes" ]; then
+    fallo "$total programas frente a $antes la vez anterior; no se sube por si es un fallo. Si es correcto: sudo vardiansec enviar --forzar"
+  fi
+  [ "$(wc -c < "$csv")" -le 1000000 ] || fallo "el inventario pasa de 1 MB ($(wc -c < "$csv") bytes); la API no lo admite"
+  di "Enviando $total programas de «$EQUIPO» a $URL …"
+
+  intento=1; espera=$ESPERA
+  while :; do
+    : > "$resp"; : > "$resp.err"
+    code=$(llamar "$csv" "$resp")
+    case "$code" in
+      409|429|500|502|503|504|000)
+        if [ "$intento" -ge 4 ]; then break; fi
+        if [ "$code" = 429 ]; then
+          ra=$(sed -n 's/.*"retry_after":[ ]*\([0-9]*\).*/\1/p' "$resp" | head -1)
+          case "$ra" in ''|*[!0-9]*) ;; *) [ "$ra" -gt "$espera" ] && [ "$ra" -le 900 ] && espera=$ra ;; esac
+        fi
+        log "AVISO: respuesta $code (intento $intento); reintento en $espera s"
+        if [ "$code" = 000 ]; then di "No hay conexión con la API; reintento en $espera s…"; else di "La API responde $code; reintento en $espera s…"; fi
+        sleep "$espera"; intento=$((intento + 1)); espera=$((espera * 4))
+        ;;
+      *) break ;;
+    esac
+  done
+
+  msg=$(sed -n 's/.*"message":[ ]*"\([^"]*\)".*/\1/p' "$resp" | head -c 300)
+  case "$code" in
+    200)
+      echo "$total" > "$ESTADO/ultimo_total"; date +%s > "$ESTADO/ultimo_ok"
+      log "OK equipo $EQUIPO: $total programas. $msg"
+      di "Hecho. $msg"
+      exit 0 ;;
+    000) det=$(head -c 200 "$resp.err" | tr '\n' ' ')
+         fallo "no se pudo conectar con $URL ($det). ¿Hay conexión con la API? Si solo responde dentro de vuestra VPN, comprobad que está encendida." ;;
+    403) # 19-11-2026: un 403 no siempre es la clave; «limit_reached» = el plan no admite tantos programas (se dice tal cual)
+         errc=$(sed -n 's/.*"error":[ ]*"\([^"]*\)".*/\1/p' "$resp" | head -1)
+         case "$errc" in
+           limit_reached) fallo "403: vuestro plan no admite tantos programas. La API dice: ${msg:-limit_reached}. Pedidnos subir el límite o quitad programas desde el panel" ;;
+           ''|forbidden|unauthorized|invalid_key|invalid_api_key) fallo "403: clave no válida. Ejecuta: sudo vardiansec configurar" ;;
+           *) fallo "403 ($errc): ${msg:-sin mensaje}" ;;
+         esac ;;
+    413) fallo "413: el inventario es demasiado grande para la API (más de 1 MB o de 10.000 programas)" ;;
+    422) fallo "422: la API no acepta el inventario: $(head -c 300 "$resp")" ;;
+    *)   fallo "respuesta $code tras $intento intentos: $(head -c 300 "$resp")" ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------------------------------------------- estado
+estado() {
+  echo "vardiansec $VERSION"
+  if [ -r "$CONF" ]; then
+    c=$(leer CLAVE)
+    echo "API:     $(leer URL)"
+    echo "Equipo:  $(leer EQUIPO)"
+    echo "Clave:   …$(printf '%s' "$c" | tail -c 4)"
+    p=$(leer PROXY); [ -n "$p" ] && echo "Proxy:   $p"
+  elif [ -f "$CONF" ]; then echo "Configuración: $CONF (solo la puede leer el administrador; usa sudo)"
+  else echo "Sin configurar. Ejecuta: sudo vardiansec configurar"; fi
+  if [ "$SO" = Darwin ]; then
+    if [ -f /Library/LaunchDaemons/com.vardiansec.inventario.plist ]; then
+      echo "Tarea diaria: launchd (com.vardiansec.inventario), $(sed -nE 's/.*<key>(Hour|Minute)<\/key><integer>([0-9]+)<.*/\2/p' /Library/LaunchDaemons/com.vardiansec.inventario.plist | tr '\n' ' ' | awk '{if ($1 != "") printf "cada día a las %02d:%02d", $1, $2}')"
+    else echo "Tarea diaria: no programada (vuelve a ejecutar el instalador)"; fi
+  elif command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] && systemctl list-unit-files vardiansec.timer >/dev/null 2>&1 \
+     && systemctl is-enabled vardiansec.timer >/dev/null 2>&1; then
+    echo "Tarea diaria: temporizador del sistema (systemd)"
+    systemctl list-timers vardiansec.timer --no-pager 2>/dev/null | sed -n '1,2p'
+  elif [ -f /etc/cron.d/vardiansec ]; then
+    echo "Tarea diaria: cron, $(awk '$1 ~ /^[0-9]+$/ {printf "cada día a las %02d:%02d", $2, $1; exit}' /etc/cron.d/vardiansec)"
+  else echo "Tarea diaria: no programada (vuelve a ejecutar el instalador)"; fi
+  if [ -f "$ESTADO/ultimo_ok" ]; then
+    echo "Último envío bueno: $(t=$(cat "$ESTADO/ultimo_ok"); date -d "@$t" '+%Y-%m-%d %H:%M' 2>/dev/null || date -r "$t" '+%Y-%m-%d %H:%M' 2>/dev/null) ($(cat "$ESTADO/ultimo_total" 2>/dev/null) programas)"
+  else echo "Último envío bueno: ninguno todavía"; fi
+  if [ -r "$LOG" ]; then echo; echo "Últimas líneas de $LOG:"; tail -5 "$LOG"; fi
+}
+
+# ---------------------------------------------------------------------------------------------------------------- desinstalar
+desinstalar() {
+  if [ -x "$LIB/desinstalar.sh" ]; then exec sh "$LIB/desinstalar.sh" "$@"; fi
+  fallo "no encuentro $LIB/desinstalar.sh" 2
+}
+
+orden=${1:-ayuda}; [ $# -gt 0 ] && shift
+case "$orden" in
+  configurar) configurar "$@" ;;
+  ver) ver "$@" ;;
+  enviar) enviar "$@" ;;
+  estado) estado ;;
+  desinstalar) desinstalar "$@" ;;
+  version|--version|-v) echo "vardiansec $VERSION" ;;
+  ayuda|-h|--help|help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) err "Orden desconocida: $orden. Mira: vardiansec ayuda"; exit 2 ;;
+esac

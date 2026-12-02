@@ -1,0 +1,13 @@
+# VardianSec · Una vez al día, a una hora fija al azar entre HORA y HORA + 2 h (distinta en cada equipo, la misma cada día).
+# Si el equipo estaba apagado a esa hora, se lanza al encenderlo.
+[Unit]
+Description=VardianSec: envío diario del inventario
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=2h
+FixedRandomDelay=true
+Persistent=true
+
+[Install]
+WantedBy=timers.target

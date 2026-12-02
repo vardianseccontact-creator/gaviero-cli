@@ -1,0 +1,23 @@
+# VardianSec · Envío diario del inventario de este equipo (lo lanza vardiansec.timer)
+[Unit]
+Description=VardianSec: enviar el inventario de software a la API
+Documentation=file:///opt/vardiansec/LEEME.html
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/vardiansec/vardiansec enviar --programado
+# Hasta 4 intentos con esperas de 30 s, 2 min y 8 min
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=idle
+# Solo lee el sistema: no puede cambiar programas ni la configuración, y no ve /home
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
