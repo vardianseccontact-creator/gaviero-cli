@@ -1,8 +1,8 @@
-# gaviero-cli
+# Gaviero CLI, de VardianSec
 
 Repositorio: https://github.com/vardianseccontact-creator/gaviero-cli
 
-Comando `vardiansec` para Linux, macOS y Windows. Saca el **inventario de software** de un equipo (nombre y **versión exacta** de cada programa o paquete) y lo envía **una vez al día por HTTPS** a vuestra API de VardianSec, que lo compara con los avisos de vulnerabilidades (CVE).
+**Gaviero CLI** es el comando `vardiansec` de Gaviero, de [VardianSec](https://vardiansec.com), para Linux, macOS y Windows. Saca el **inventario de software** de un equipo (nombre y **versión exacta** de cada programa o paquete) y lo envía **una vez al día por HTTPS** a Gaviero, que lo compara con los avisos de vulnerabilidades (CVE).
 
 - La clave que usa **solo permite subir la lista** de software: no da acceso a nada más.
 - El comando **no instala ni cambia nada** en el equipo, aparte de sí mismo y de su tarea diaria.

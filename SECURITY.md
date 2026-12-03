@@ -1,4 +1,4 @@
-# Seguridad / Security
+# Seguridad de Gaviero CLI / Gaviero CLI security
 
 **Español.** Si encontráis un fallo de seguridad en este comando, no abráis una incidencia pública. Escribid a **seguridad@vardiansec.com** con los pasos para reproducirlo y la versión (`vardiansec version`). Os contestaremos en un plazo de 5 días laborables y os avisaremos cuando esté corregido.
 
