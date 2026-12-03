@@ -16,6 +16,7 @@ mkdir -p "$T/opt" "$T/api" "$T/bin"
 cp "$LINUX/vardiansec" "$LINUX/desinstalar.sh" "$T/opt/"
 INV="$LINUX/inventario_linux.sh"; [ -f "$INV" ] || INV="$LINUX/../../kit_inventario/inventario_linux.sh"
 cp "$INV" "$T/opt/inventario_linux.sh"
+chmod +x "$T/opt/vardiansec" "$T/opt/desinstalar.sh" "$T/opt/inventario_linux.sh"   # por si el repositorio no guarda el permiso de ejecución
 export VARDIANSEC_LIB="$T/opt" VARDIANSEC_CONF="$T/etc/config" VARDIANSEC_ESTADO="$T/estado" VARDIANSEC_ESPERA=0
 V="$T/opt/vardiansec"
 
